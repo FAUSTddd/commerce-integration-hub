@@ -17,7 +17,7 @@ Enterprise-сервис синхронизации товарных катало
 
 ### 1. Поднятие сервисов
 ```bash
-docker compose up -d --build
+docker compose --env-file .env --env-file .env.compose.local up -d --build
 ```
 
 ### 2. Применение миграций схемы БД
