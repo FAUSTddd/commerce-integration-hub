@@ -9,6 +9,8 @@ services:
     volumes:
       - .:/var/www/html
     environment:
+      ADMIN_USER: ${ADMIN_USER:?}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?}
       APP_ENV: dev
       DATABASE_URL: "postgresql://${POSTGRES_USER:-commerce_user}:${POSTGRES_PASSWORD:-secret_password}@postgres:5432/${POSTGRES_DB:-commerce_db}?serverVersion=16&charset=utf8"
     depends_on:
