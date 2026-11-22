@@ -7,11 +7,7 @@ security:
     # https://symfony.com/doc/current/security.html#loading-the-user-the-user-provider
     providers:
         admin_users:
-            memory:
-                users:
-                    '%env(string:ADMIN_USER)%':
-                        password: '%env(string:ADMIN_PASSWORD_HASH)%'
-                        roles: ['ROLE_ADMIN']
+            id: App\Admin\Security\AdminUserProvider
 
     firewalls:
         dev:
@@ -23,9 +19,19 @@ security:
             pattern: ^/cml
             security: false
 
+        admin_setup:
+            request_matcher: App\Admin\Security\SetupRequestMatcher
+            security: false
+
+        admin_local:
+            request_matcher: App\Admin\Security\LocalRequestMatcher
+            stateless: true
+            provider: admin_users
+            custom_authenticators: [App\Admin\Security\LocalAdminAuthenticator]
+
         admin:
-            pattern: ^/admin
-            lazy: true
+            pattern: ^/admin(?:/|$)
+            stateless: true
             provider: admin_users
             http_basic:
                 realm: 'Commerce Hub Admin'

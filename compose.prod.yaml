@@ -1,7 +1,17 @@
 services:
   app:
+    volumes:
+      - ./docker/admin-auth-required:/run/commerce-hub/admin-auth-required:ro
     environment:
+      ADMIN_AUTH_MODE: protected
+      ADMIN_USER: ${ADMIN_USER:?Admin user is required}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?Admin password hash is required}
+      APP_ENV: prod
+      APP_DEBUG: '0'
       SYMFONY_DECRYPTION_SECRET: ${SYMFONY_DECRYPTION_SECRET:?Production decryption secret is required}
+  web:
+    ports:
+      - "127.0.0.1:8080:80"
   worker_catalog:
     environment:
       SYMFONY_DECRYPTION_SECRET: ${SYMFONY_DECRYPTION_SECRET:?Production decryption secret is required}

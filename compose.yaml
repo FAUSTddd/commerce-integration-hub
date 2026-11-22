@@ -6,11 +6,15 @@ services:
     container_name: commerce_hub_app
     restart: unless-stopped
     working_dir: /var/www/html
+    entrypoint: ["sh", "/var/www/html/docker/admin-entrypoint.sh"]
+    command: ["php-fpm"]
     volumes:
+      - ./docker/admin-auth-required:/run/commerce-hub/admin-auth-required:ro
       - .:/var/www/html
     environment:
       ADMIN_USER: ${ADMIN_USER:?}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?}
+      ADMIN_AUTH_MODE: protected
       APP_ENV: dev
       DATABASE_URL: "postgresql://${POSTGRES_USER:-commerce_user}:${POSTGRES_PASSWORD:-secret_password}@postgres:5432/${POSTGRES_DB:-commerce_db}?serverVersion=16&charset=utf8"
     depends_on:
@@ -22,7 +26,7 @@ services:
     container_name: commerce_hub_web
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     volumes:
       - .:/var/www/html
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
@@ -38,7 +42,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-commerce_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret_password}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U commerce_user -d commerce_db"]
       interval: 3s

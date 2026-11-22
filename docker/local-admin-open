@@ -1,0 +1,1 @@
+Explicit local-only admin capability. Never mount in VDS/production.

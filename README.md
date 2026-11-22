@@ -17,23 +17,26 @@ Enterprise-сервис синхронизации товарных катало
 
 ### 1. Поднятие сервисов
 ```bash
-docker compose --env-file .env --env-file .env.compose.local up -d --build
+docker compose -f compose.local.yaml up -d --build
 ```
 
 ### 2. Применение миграций схемы БД
 ```bash
-docker compose exec -T app php bin/console doctrine:migrations:migrate --no-interaction
+docker compose -f compose.local.yaml exec -T app php bin/console doctrine:migrations:migrate --no-interaction
 ```
 
 ### 3. Валидация синхронизации схемы ORM с СУБД
 ```bash
-docker compose exec -T app php bin/console doctrine:schema:validate
+docker compose -f compose.local.yaml exec -T app php bin/console doctrine:schema:validate
 ```
 > **Важно (Намеренное исключение Schema Drift):**
 > Команда `doctrine:schema:validate` сообщает о расхождении и предлагает удалить индекс `uniq_import_runs_active_type_filename` (`[ERROR] The database schema is not in sync with the current mapping file`).
 > Это **ожидаемое поведение и намеренное архитектурное исключение**: данный частичный индекс (`WHERE status IN ('PENDING', 'PROCESSING')`) создан миграцией `Version20261102000001` и критически необходим для атомарной дедупликации очередей в PostgreSQL (`ON CONFLICT ... DO NOTHING`). Декларативный маппинг Doctrine ORM не поддерживает предикаты `WHERE` для индексов.
 > **Индекс не должен удаляться. Выполнение команды `doctrine:schema:update --force` категорически запрещено.** Все изменения схемы производятся строго через миграции.
 
+## Admin Authentication Modes
+
+The base `compose.yaml` and `compose.prod.yaml` require both `ADMIN_USER` and `ADMIN_PASSWORD_HASH` and mount an independent read-only `/run/commerce-hub/admin-auth-required` marker. The shared PHP policy requires protected mode and valid credentials whenever it is present, even if the local file is merged last or the startup wrapper is bypassed. Only the standalone `compose.local.yaml` explicitly mounts the local capability marker, sets `ADMIN_AUTH_MODE=local-open`, and binds web/PostgreSQL to loopback. Never deploy that file to a VDS. `APP_ENV=dev` alone does not enable open access. See `docs/runbooks/dev-admin-access.md`.
 ## Production-развёртывание и эксплуатация
 
 Для изоляции инфраструктуры и безопасности в продакшене используется оверлей `compose.prod.yaml`, сбрасывающий внешнюю публикацию порта PostgreSQL (`5432: !reset []`):

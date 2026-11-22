@@ -1,0 +1,107 @@
+# Standalone local-only model. Do not combine with VDS/production files.
+name: commerce-hub-local
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    restart: unless-stopped
+    working_dir: /var/www/html
+    entrypoint: ["sh", "/var/www/html/docker/admin-entrypoint.sh"]
+    command: ["php-fpm"]
+    volumes:
+      - .:/var/www/html
+      - ./docker/local-admin-open:/run/commerce-hub/local-admin-open:ro
+    environment:
+      ADMIN_USER: ''
+      ADMIN_PASSWORD_HASH: ''
+      ADMIN_AUTH_MODE: local-open
+      APP_ENV: dev
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-commerce_user}:${POSTGRES_PASSWORD:-secret_password}@postgres:5432/${POSTGRES_DB:-commerce_db}?serverVersion=16&charset=utf8"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - .:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-commerce_db}
+      POSTGRES_USER: ${POSTGRES_USER:-commerce_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret_password}
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commerce_user -d commerce_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 2s
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  worker_catalog:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: ["php", "-d", "memory_limit=1024M", "bin/console", "messenger:consume", "async_catalog", "--time-limit=3600", "--memory-limit=512M", "-vv"]
+    stop_grace_period: 900s
+    volumes:
+      - .:/var/www/html
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-commerce_user}:${POSTGRES_PASSWORD:-secret_password}@postgres:5432/${POSTGRES_DB:-commerce_db}?serverVersion=16&charset=utf8"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker_offers:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: ["php", "-d", "memory_limit=1024M", "bin/console", "messenger:consume", "async_offers", "--time-limit=3600", "--memory-limit=512M", "-vv"]
+    stop_grace_period: 300s
+    volumes:
+      - .:/var/www/html
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-commerce_user}:${POSTGRES_PASSWORD:-secret_password}@postgres:5432/${POSTGRES_DB:-commerce_db}?serverVersion=16&charset=utf8"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  outbox_publisher:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: ["php", "-d", "memory_limit=256M", "bin/console", "app:cml:publish-outbox", "--daemon", "--interval=5", "--batch-size=50", "--memory-limit=128M"]
+    stop_grace_period: 30s
+    volumes:
+      - .:/var/www/html
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-commerce_user}:${POSTGRES_PASSWORD:-secret_password}@postgres:5432/${POSTGRES_DB:-commerce_db}?serverVersion=16&charset=utf8"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
